@@ -196,7 +196,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:26 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:28 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 <div class="dados-ate" id="dados-ate"></div>
 
@@ -1381,19 +1381,9 @@ function renderCustoAcumuladoMes(ano, mes, receitaRows, orcamentoMes) {
 // (segunda a sábado), sem domingos e feriados. FERIADOS_LOJA = nacionais, estadual (SP) e
 // municipais de Campinas no período das abas (jun/2026 a nov/2027); DIAS_ABERTOS_EXTRA =
 // domingos/feriados em que a loja abre excepcionalmente (Natal 2026: domingos antes do dia 25).
-const FERIADOS_LOJA = {
-  '2026-06-04': 'Corpus Christi', '2026-07-09': 'Revolução Constitucionalista (SP)',
-  '2026-08-12': 'Dia do Evangélico (Campinas)', '2026-09-07': 'Independência',
-  '2026-10-12': 'Nossa Senhora Aparecida', '2026-11-02': 'Finados', '2026-11-15': 'Proclamação da República',
-  '2026-11-20': 'Consciência Negra', '2026-12-08': 'Nossa Senhora da Conceição (Campinas)', '2026-12-25': 'Natal',
-  '2027-01-01': 'Confraternização Universal', '2027-03-26': 'Sexta-feira Santa', '2027-04-21': 'Tiradentes',
-  '2027-05-01': 'Dia do Trabalho', '2027-05-27': 'Corpus Christi', '2027-07-09': 'Revolução Constitucionalista (SP)',
-  '2027-08-12': 'Dia do Evangélico (Campinas)', '2027-09-07': 'Independência', '2027-10-12': 'Nossa Senhora Aparecida',
-  '2027-11-02': 'Finados', '2027-11-15': 'Proclamação da República', '2027-11-20': 'Consciência Negra',
-};
-const DIAS_ABERTOS_EXTRA = {
-  '2026-12-06': 'domingo antes do Natal', '2026-12-13': 'domingo antes do Natal', '2026-12-20': 'domingo antes do Natal',
-};
+// lidos de Scripts/calendario-loja.json (fonte única, também usada pelo gen_analise22.py)
+const FERIADOS_LOJA = {"2026-06-04": "Corpus Christi", "2026-07-09": "Revolução Constitucionalista (SP)", "2026-08-12": "Dia do Evangélico (Campinas)", "2026-09-07": "Independência", "2026-10-12": "Nossa Senhora Aparecida", "2026-11-02": "Finados", "2026-11-15": "Proclamação da República", "2026-11-20": "Consciência Negra", "2026-12-08": "Nossa Senhora da Conceição (Campinas)", "2026-12-25": "Natal", "2027-01-01": "Confraternização Universal", "2027-03-26": "Sexta-feira Santa", "2027-04-21": "Tiradentes", "2027-05-01": "Dia do Trabalho", "2027-05-27": "Corpus Christi", "2027-07-09": "Revolução Constitucionalista (SP)", "2027-08-12": "Dia do Evangélico (Campinas)", "2027-09-07": "Independência", "2027-10-12": "Nossa Senhora Aparecida", "2027-11-02": "Finados", "2027-11-15": "Proclamação da República", "2027-11-20": "Consciência Negra"};
+const DIAS_ABERTOS_EXTRA = {"2026-12-06": "domingo antes do Natal", "2026-12-13": "domingo antes do Natal", "2026-12-20": "domingo antes do Natal"};
 function isoDia(anoNum, mesIdx, d) { return anoNum + '-' + String(mesIdx + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
 // dias de loja aberta do mês: total e acumulado até cada dia (item 7 das melhorias, 06/12/2026: metas
 // "até hoje", projeção pelo ritmo e receita esperada acumulada por dia de loja aberta)
