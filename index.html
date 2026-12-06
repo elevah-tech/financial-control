@@ -90,6 +90,12 @@
   .card .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
   tr.receita-deducao td { color: #b91c1c; }
   table.receita-liquida { max-width: 620px; }
+  #section-fluxo .evol-chart-box { max-width: 960px; }
+  .fluxo-nome { font-size: 13px; font-weight: 600; fill: #1c1f26; }
+  .fluxo-valor { font-size: 12px; font-weight: 400; fill: #6b7280; }
+  .fluxo-nome.neg, .fluxo-valor.neg { fill: #dc2626; }
+  .fluxo-hit { cursor: pointer; }
+  path.fluxo-hit:hover { fill-opacity: 0.4; }
   table.receita-liquida td.valor { font-weight: 600; }
   table.receita-liquida tr.liq td { border-top: 2px solid var(--border); font-weight: 700; }
   .fatura-atual-linha { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
@@ -179,7 +185,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 01/12/2026 10:25 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 14:46 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 
 <div class="tabs" id="tabs"></div>
@@ -204,6 +210,15 @@
   <h2>Receita bruta, repasse ao Café e receita líquida</h2>
   <div id="receita-liquida-content"></div>
   <div class="note" id="nota-repasse-cafe">Receita líquida = receita bruta (tudo o que entrou nas contas) − repasses ao Café Elevah (80% das vendas do Café, que é da parceira; a Elevah fica com 20%). É a receita líquida que vale para as metas (Crescimento Natural, Budget Atual e Budget Ideal), o % de atingimento, o resultado e os indicadores sobre a receita. Os repasses ao Café não são custo (saíram do Consignado). Repasse ao Café pelo mês do pagamento (terças); a última semana do mês é paga no mês seguinte e se compensa. Outubro/2026 foi o primeiro mês do Café (3 pagamentos).</div>
+</div>
+
+<div class="section" id="section-fluxo" style="display:none">
+  <h2 id="fluxo-titulo">Para onde foi a receita</h2>
+  <div class="evol-chart-box">
+    <div class="evol-svg-wrap" id="fluxo-chart"></div>
+    <div id="fluxo-tooltip" class="rd-tooltip evol-tooltip" style="display:none"></div>
+  </div>
+  <div class="note" id="fluxo-nota"></div>
 </div>
 
 <div class="section" id="section-realidade-mes" style="display:none">
@@ -897,7 +912,7 @@ function fmtDiffComPct(diff, base) {
 // Custo: conhecido = realizado + previsto (parcelas, assinaturas e boletos a vencer);
 // conservador = soma, por categoria mãe, de max(orçamento, realizado + previsto)
 // (categoria sem orçamento entra pelo realizado + previsto).
-const GERADO_EM_ISO = "2026-12-01";
+const GERADO_EM_ISO = "2026-12-06";
 // Repasse Café (27/11/2026): linhas de RECEITA com Deducao=true têm Valor negativo; soma de
 // RECEITA = receita líquida. Estes helpers separam a bruta e o repasse para exibição.
 const NOTA_REPASSE_CAFE = "Repasse ao Café pelo mês do pagamento (terças); a última semana do mês é paga no mês seguinte e se compensa. Outubro/2026 foi o primeiro mês do Café (3 pagamentos).";
@@ -2263,6 +2278,176 @@ function renderNaoIdentificados() {
     });
 }
 
+// --- Gráfico de fluxo (Sankey) "Para onde foi a receita" (pedido do Marcos, 06/12/2026) ---
+// Mês: receita líquida do mês (card) x custo total do mês (real + previsto, card), sem Reforma.
+// Ano fiscal: acumulado de jun até o mês corrente, só custo já cobrado (status real), a mesma
+// base do card "Saldo (receita − custo) até o mês corrente" da aba Realizado vs Projetado.
+// Custo maior que a receita: entra o nó "Déficit" à esquerda; receita maior: nó "Sobra" no meio.
+// Categorias abaixo de FLUXO_MIN_PCT do custo vão para "Demais categorias".
+const FLUXO_MIN_PCT = 3;
+const FLUXO_MAX_CATS = 9;
+const FLUXO_COR = { receita: '#16a34a', deficit: '#dc2626', sobra: '#16a34a', custo: '#475569', cat: '#64748b', naoident: '#d97706', demais: '#94a3b8' };
+let fluxoInfo = [];
+function fluxoCalcular(custoRows, recRows) {
+  const porCat = {};
+  custoRows.forEach(d => {
+    const c = porCat[d.Categoria] || (porCat[d.Categoria] = { nome: d.Categoria, total: 0, real: 0, proj: 0, subs: {} });
+    c.total += d.Valor;
+    if (d.Status === 'real') c.real += d.Valor; else c.proj += d.Valor;
+    c.subs[d.SubCategoria] = (c.subs[d.SubCategoria] || 0) + d.Valor;
+  });
+  const custoTotal = custoRows.reduce((s,d) => s + d.Valor, 0);
+  const cats = Object.values(porCat).filter(c => c.total > 0.004).sort((a,b) => b.total - a.total);
+  const negativas = Object.values(porCat).filter(c => c.total < -0.004);
+  const custoFluxo = cats.reduce((s,c) => s + c.total, 0);
+  const grandes = [], demais = [];
+  cats.forEach(c => { (grandes.length < FLUXO_MAX_CATS && c.total / custoFluxo * 100 >= FLUXO_MIN_PCT ? grandes : demais).push(c); });
+  if (demais.length === 1) { grandes.push(demais.pop()); }
+  const direita = grandes.slice();
+  if (demais.length) {
+    const g = { nome: 'Demais categorias (' + demais.length + ')', total: 0, real: 0, proj: 0, subs: {}, grupo: demais };
+    demais.forEach(c => { g.total += c.total; g.real += c.real; g.proj += c.proj; g.subs[c.nome] = c.total; });
+    direita.push(g);
+  }
+  const bruta = receitaBrutaDe(recRows), repasse = repasseCafeDe(recRows), receita = receitaLiquidaDe(recRows);
+  return { custoTotal, custoFluxo, direita, negativas, bruta, repasse, receita,
+           real: custoRows.filter(d => d.Status === 'real').reduce((s,d) => s + d.Valor, 0),
+           proj: custoRows.filter(d => d.Status !== 'real').reduce((s,d) => s + d.Valor, 0) };
+}
+function fluxoPct(v, base) { return base > 0 ? fmtPct2(v / base * 100) + '%' : ''; }
+function fluxoTooltipHtml(info) {
+  let h = '<div class="tt-head">' + info.titulo + '</div>';
+  info.linhas.forEach(l => { h += '<div>' + l + '</div>'; });
+  return h;
+}
+function renderFluxo(custoRows, recRows, titulo, notaExtra) {
+  const secao = document.getElementById('section-fluxo');
+  const el = document.getElementById('fluxo-chart');
+  document.getElementById('fluxo-titulo').textContent = titulo;
+  const f = fluxoCalcular(custoRows, recRows);
+  if (f.custoFluxo <= 0 && f.receita <= 0) { secao.style.display = 'none'; return; }
+  secao.style.display = 'block';
+  const receitaPos = Math.max(f.receita, 0);
+  const custo = f.custoFluxo;
+  const deficit = Math.max(custo - receitaPos, 0);
+  const sobra = Math.max(receitaPos - custo, 0);
+  const resultado = f.receita - f.custoTotal;
+  const totalEsq = receitaPos + deficit;           // = max(receita, custo)
+  const W = 960, padT = 24, gap = 10, nodeW = 14, alturaUtil = 400;
+  const xE = 200, xM = 470, xD = 660;
+  const k = alturaUtil / Math.max(totalEsq, 1);
+  const hmin = v => Math.max(v * k, v > 0 ? 2 : 0);
+  // nós da esquerda
+  const esq = [];
+  let y = padT;
+  if (receitaPos > 0) { esq.push({ id: 'receita', v: receitaPos, y, h: hmin(receitaPos), cor: FLUXO_COR.receita }); y += hmin(receitaPos) + gap; }
+  if (deficit > 0) { esq.push({ id: 'deficit', v: deficit, y, h: hmin(deficit), cor: FLUXO_COR.deficit }); }
+  // nós do meio
+  const meio = [];
+  y = padT;
+  meio.push({ id: 'custo', v: custo, y, h: hmin(custo), cor: FLUXO_COR.custo }); y += hmin(custo) + gap;
+  if (sobra > 0) meio.push({ id: 'sobra', v: sobra, y, h: hmin(sobra), cor: FLUXO_COR.sobra });
+  // nós da direita (categorias)
+  const dir = [];
+  y = padT;
+  f.direita.forEach(c => {
+    const cor = c.grupo ? FLUXO_COR.demais : (c.nome === 'Não identificado' ? FLUXO_COR.naoident : FLUXO_COR.cat);
+    dir.push({ c, v: c.total, y, h: hmin(c.total), cor });
+    y += hmin(c.total) + gap;
+  });
+  const alturaDir = y - gap;
+  const H = Math.max(padT + alturaUtil + gap, alturaDir) + 26;
+  const faixa = (x0, y0a, y0b, x1, y1a, y1b) => {
+    const xm = (x0 + x1) / 2;
+    return `M${x0},${y0a} C${xm},${y0a} ${xm},${y1a} ${x1},${y1a} L${x1},${y1b} C${xm},${y1b} ${xm},${y0b} ${x0},${y0b} Z`;
+  };
+  fluxoInfo = [];
+  const addInfo = (titulo, linhas) => { fluxoInfo.push({ titulo, linhas }); return fluxoInfo.length - 1; };
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px;font-family:inherit" role="img" aria-label="${titulo}">`;
+  // faixas esquerda -> meio
+  const cursorMeio = {}; meio.forEach(n => { cursorMeio[n.id] = n.y; });
+  esq.forEach(n => {
+    let ys = n.y;
+    const destinos = n.id === 'deficit' ? [['custo', n.v]] : (sobra > 0 ? [['custo', custo], ['sobra', sobra]] : [['custo', n.v]]);
+    destinos.forEach(([id, v]) => {
+      const h = v * k; const yt = cursorMeio[id];
+      const corF = id === 'sobra' ? FLUXO_COR.sobra : n.cor;
+      const idx = addInfo((n.id === 'deficit' ? 'Déficit' : 'Receita líquida') + ' → ' + (id === 'sobra' ? 'Sobra' : 'Custos'), [fmtBRL(v)]);
+      svg += `<path class="fluxo-hit" data-idx="${idx}" d="${faixa(xE + nodeW, ys, ys + h, xM, yt, yt + h)}" fill="${corF}" fill-opacity="0.22"/>`;
+      ys += h; cursorMeio[id] += h;
+    });
+  });
+  // faixas meio (custos) -> categorias
+  let yc = meio[0].y;
+  dir.forEach(n => {
+    const h = n.v * k;
+    const subs = Object.entries(n.c.subs).sort((a,b) => b[1] - a[1]);
+    const linhas = [fmtBRL(n.v) + ' · ' + fluxoPct(n.v, custo) + ' do custo'];
+    if (n.c.proj > 0.004) linhas.push('cobrado ' + fmtBRL(n.c.real) + ' · previsto ' + fmtBRL(n.c.proj));
+    subs.slice(0, 6).forEach(([s, v]) => linhas.push('• ' + s + ': ' + fmtBRL(v)));
+    if (subs.length > 6) linhas.push('• mais ' + (subs.length - 6) + ' item(ns)');
+    const idx = addInfo(n.c.nome, linhas);
+    svg += `<path class="fluxo-hit" data-idx="${idx}" data-cat="${n.c.nome}" d="${faixa(xM + nodeW, yc, yc + h, xD, n.y, n.y + h)}" fill="${n.cor}" fill-opacity="0.22"/>`;
+    n.idx = idx; yc += h;
+  });
+  // nós
+  const infoEsq = {
+    receita: ['Receita líquida (base das metas)', [fmtBRL(f.receita), 'bruta ' + fmtBRL(f.bruta), '(−) repasse Café ' + fmtBRL(f.repasse)]],
+    deficit: ['Déficit (custo sem receita que cubra)', [fmtBRL(deficit), 'resultado ' + fmtBRL(resultado)]],
+    custo: ['Custos (sem Reforma)', [fmtBRL(f.custoTotal), 'cobrado ' + fmtBRL(f.real), 'previsto ' + fmtBRL(f.proj)]],
+    sobra: ['Sobra (receita − custo)', [fmtBRL(sobra)]],
+  };
+  const txt = (x, y, s, anchor, cls) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}" paint-order="stroke" stroke="#fff" stroke-width="3">${s}</text>`;
+  esq.concat(meio).forEach(n => {
+    const [t, l] = infoEsq[n.id];
+    const idx = addInfo(t, l);
+    const x = esq.includes(n) ? xE : xM;
+    svg += `<rect class="fluxo-hit" data-idx="${idx}" x="${x}" y="${n.y}" width="${nodeW}" height="${Math.max(n.h, 2)}" fill="${n.cor}" rx="2"/>`;
+    const nome = { receita: 'Receita líquida', deficit: 'Déficit', custo: 'Custos', sobra: 'Sobra poupada' }[n.id];
+    let valor = fmtBRL(n.id === 'receita' ? f.receita : (n.id === 'custo' ? f.custoTotal : n.v));
+    const base = f.receita > 0 ? f.receita : 0;
+    if (base > 0) valor += ' · ' + fluxoPct(n.id === 'custo' ? f.custoTotal : n.v, base);
+    const cy = n.y + Math.max(n.h, 2) / 2;
+    svg += txt(x - 8, cy - 3, nome, 'end', 'fluxo-nome' + (n.id === 'deficit' ? ' neg' : ''));
+    svg += txt(x - 8, cy + 13, valor, 'end', 'fluxo-valor' + (n.id === 'deficit' ? ' neg' : ''));
+  });
+  let yLab = -1e9;
+  dir.forEach(n => {
+    svg += `<rect class="fluxo-hit" data-idx="${n.idx}" x="${xD}" y="${n.y}" width="${nodeW}" height="${Math.max(n.h, 2)}" fill="${n.cor}" rx="2"/>`;
+    let cy = n.y + Math.max(n.h, 2) / 2 + 4;
+    if (cy < yLab + 16) cy = yLab + 16;
+    yLab = cy;
+    svg += `<text x="${xD + nodeW + 8}" y="${cy}" class="fluxo-cat"><tspan class="fluxo-nome">${n.c.nome}</tspan><tspan class="fluxo-valor" dx="8">${fmtBRL(n.v)} · ${fluxoPct(n.v, custo)}</tspan></text>`;
+  });
+  svg += `</svg>`;
+  el.innerHTML = svg;
+  const tooltip = document.getElementById('fluxo-tooltip');
+  tooltip.style.display = 'none';
+  el.querySelectorAll('.fluxo-hit').forEach(node => {
+    const info = fluxoInfo[parseInt(node.getAttribute('data-idx'), 10)];
+    const mostrar = ev => {
+      tooltip.innerHTML = fluxoTooltipHtml(info);
+      const box = el.getBoundingClientRect();
+      const x = ev && ev.clientX !== undefined ? ev.clientX - box.left : 0;
+      if (x < box.width / 2) { tooltip.style.left = (x + 14) + 'px'; tooltip.style.right = 'auto'; }
+      else { tooltip.style.right = (box.width - x + 14) + 'px'; tooltip.style.left = 'auto'; }
+      tooltip.style.display = 'block';
+    };
+    node.addEventListener('mouseenter', mostrar);
+    node.addEventListener('mousemove', mostrar);
+    node.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+    node.addEventListener('click', mostrar);
+  });
+  // nota: critério + resultado + avisos
+  let nota = 'Receita líquida (bruta − repasse Café) e custos sem Reforma. Percentuais da esquerda e do meio: sobre a receita líquida; das categorias: sobre o custo. '
+    + 'Categorias abaixo de ' + FLUXO_MIN_PCT + '% do custo ficam em "Demais categorias". Passe o mouse ou toque numa faixa para ver o detalhe por subcategoria. '
+    + '<b>Resultado (receita líquida − custo): <span style="color:' + (resultado < 0 ? '#dc2626' : '#16a34a') + '" id="fluxo-resultado">' + fmtBRL(resultado) + '</span>.</b>';
+  if (f.receita <= 0 && f.custoFluxo > 0) nota += ' Receita líquida do período ' + (f.receita < 0 ? 'negativa (' + fmtBRL(f.receita) + ', repasse ao Café maior que a receita bruta)' : 'zero') + ': todo o custo aparece como déficit.';
+  if (f.negativas.length) nota += ' Categorias com saldo negativo (créditos maiores que os gastos) não aparecem no fluxo: ' + f.negativas.map(c => c.nome + ' ' + fmtBRL(c.total)).join(', ') + '.';
+  if (notaExtra) nota += ' ' + notaExtra;
+  document.getElementById('fluxo-nota').innerHTML = nota;
+}
+
 function render() {
   const viewNormal = document.getElementById('view-normal');
   const viewParcelas = document.getElementById('view-parcelas');
@@ -2371,6 +2556,26 @@ function render() {
   const totalReceitaPeriodo = periodReceitaRows.reduce((s,d) => s + d.Valor, 0);
   document.getElementById('c-receita').textContent = fmtBRL(totalReceitaPeriodo);
   renderReceitaLiquida(periodReceitaRows, isAnnual ? 'ano fiscal ' + FISCAL_LABEL : mesAtual + '/' + anoAtual);
+  // gráfico de fluxo "Para onde foi a receita" (06/12/2026)
+  if (isAnnual) {
+    const mesesAte = mesesFiscaisAteAgora();
+    const chavesAte = new Set(mesesAte.map(({mes, ano}) => ano + '|' + mes));
+    const naChave = d => chavesAte.has(String(d.AnoReferencia) + '|' + d.MesReferencia);
+    if (mesesAte.length) {
+      const ini = mesesAte[0], fim = mesesAte[mesesAte.length - 1];
+      const rot = m => m.mes.slice(0, 3) + '/' + m.ano;
+      renderFluxo(DATA_MENSAL.filter(d => d.Status === 'real' && naChave(d)),
+        RECEITA.filter(d => d.StatusReceita === 'incluida' && naChave(d)),
+        'Para onde foi a receita no exercício (' + rot(ini) + ' a ' + rot(fim) + ')',
+        'Ano fiscal: acumulado de ' + rot(ini) + ' até o mês corrente, só com o custo já cobrado (o previsto do mês aberto e dos meses seguintes fica de fora), a mesma base do card "Saldo (receita − custo) até o mês corrente" da aba Realizado vs Projetado.');
+    } else { document.getElementById('section-fluxo').style.display = 'none'; }
+  } else if (situacaoMesFiscal(anoAtual, mesAtual) === 'futuro') {
+    document.getElementById('section-fluxo').style.display = 'none';
+  } else {
+    renderFluxo(periodRows, periodReceitaRows, 'Para onde foi a receita em ' + mesAtual + '/' + anoAtual,
+      situacaoMesFiscal(anoAtual, mesAtual) === 'aberto'
+        ? 'Mês aberto: o custo inclui o previsto (parcelas, assinaturas e boletos a vencer) e a receita é só a realizada até agora; o resultado é o mesmo do "Copiar resumo".' : '');
+  }
   document.getElementById('c-real').textContent = fmtBRL(periodRows.filter(d => d.Status === 'real').reduce((s,d) => s + d.Valor, 0));
   document.getElementById('c-proj').textContent = fmtBRL(periodRows.filter(d => d.Status === 'projetado').reduce((s,d) => s + d.Valor, 0));
   document.getElementById('c-naoident').textContent = fmtBRL(periodRows.filter(d => d.SubCategoriaID === 26).reduce((s,d) => s + d.Valor, 0));
