@@ -188,7 +188,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:19 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:20 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 <div class="dados-ate" id="dados-ate"></div>
 
@@ -210,6 +210,7 @@
   <div class="card"><div class="label">Custo vs. orçamento (saldo)</div><div class="value" id="c-budget-diff">-</div></div>
   <div class="card card-meta" id="card-meta-previsto" style="display:none;border-left:4px solid #2563eb"><div class="label">Meta por dia · Crescimento Natural</div><div class="value" style="color:#2563eb">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-budgetAtual" style="display:none;border-left:4px solid #dc2626"><div class="label">Meta por dia · Budget Atual</div><div class="value" style="color:#dc2626">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
+  <div class="card card-meta" id="card-empate" style="display:none;border-left:4px solid #374151"><div class="label">Receita por dia para empatar</div><div class="value" style="color:#374151">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-budgetIdeal" style="display:none;border-left:4px solid #7c3aed"><div class="label">Meta por dia · Budget Ideal</div><div class="value" style="color:#7c3aed">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
 </div>
 
@@ -2382,9 +2383,19 @@ function renderFluxo(custoRows, recRows, titulo, notaExtra) {
 // uma linha com quanto falta e quanto precisa por dia nos dias de loja aberta que restam depois de
 // hoje (data de geração, GMT-3). Mês fechado: média realizada por dia aberto. Ano fiscal: escondidos.
 function esconderCardsMeta() { document.querySelectorAll('.card-meta').forEach(c => { c.style.display = 'none'; }); }
-function renderCardsMeta(ano, mes, receitaRows) {
+// Custo conservador do mês (mesmo critério do "Como estamos hoje"): por categoria mãe, o maior entre o
+// orçamento do mês e o realizado + previsto; categoria sem orçamento entra pelo realizado + previsto.
+function custoConservadorMes(ano, mes) {
+  const porCat = {};
+  DATA_MENSAL.filter(d => String(d.AnoReferencia) === String(ano) && d.MesReferencia === mes)
+    .forEach(d => { porCat[d.Categoria] = (porCat[d.Categoria] || 0) + d.Valor; });
+  Object.keys(BUDGET).forEach(c => { if (!(c in porCat)) porCat[c] = 0; });
+  return Object.keys(porCat).reduce((s, c) => s + Math.max((BUDGET[c] && BUDGET[c].meses[mes]) || 0, porCat[c]), 0);
+}
+function renderCardsMeta(ano, mes, receitaRows, custoTotal) {
+  // linhas de alvo por dia: as 3 metas (receita-planejada.csv) e o empate (custo do mês, cobrado +
+  // previsto, sem Reforma = card "Custo total do mês"; card "Receita por dia para empatar", 06/12/2026)
   const proj = PROJETADO[ano + '/' + mes];
-  if (!proj) { esconderCardsMeta(); return; }
   const anoNum = parseInt(ano, 10), mesIdx = MES_ORD_JS[mes];
   const diasNoMes = new Date(anoNum, mesIdx + 1, 0).getDate();
   const abertos = [];
@@ -2395,21 +2406,28 @@ function renderCardsMeta(ano, mes, receitaRows) {
   const [ga, gm, gd] = GERADO_EM_ISO.split('-').map(Number);
   const mesGerado = ga === anoNum && gm === mesIdx + 1;
   const restantes = mesGerado ? abertos.filter(d => d > gd).length : abertos.length;
-  PROJ_SERIES.forEach(s => {
-    const card = document.getElementById('card-meta-' + s.campo);
+  const alvos = PROJ_SERIES.map(s => ({ id: 'card-meta-' + s.campo, total: proj ? (proj[s.campo] || 0) : 0,
+    txtTotal: 'meta do mês', nomeBatido: 'meta do mês já batida' }));
+  // empate: mês fechado = custo real do mês; mês aberto e futuro = custo conservador (o lançado ainda não
+  // tem folha, aluguel e impostos do mês, e o empate sairia baixo demais)
+  const custoEmpate = situacao === 'fechado' ? (custoTotal || 0) : custoConservadorMes(ano, mes);
+  alvos.push({ id: 'card-empate', total: custoEmpate,
+    txtTotal: situacao === 'fechado' ? 'custo do mês' : 'custo do mês (maior entre orçamento e lançado, por categoria)',
+    nomeBatido: 'receita já cobre o custo do mês' });
+  alvos.forEach(a => {
+    const card = document.getElementById(a.id);
     if (!card) return;
-    const meta = proj[s.campo] || 0;
-    if (!(meta > 0)) { card.style.display = 'none'; return; }
+    if (!(a.total > 0)) { card.style.display = 'none'; return; }
     card.style.display = '';
-    const porDia = meta / abertos.length;
+    const porDia = a.total / abertos.length;
     card.querySelector('.value').textContent = fmtBRL(porDia);
-    card.querySelector('.sub1').textContent = `meta do mês ${fmtBRL(meta)} ÷ ${abertos.length} dias de loja aberta`;
+    card.querySelector('.sub1').textContent = `${a.txtTotal} ${fmtBRL(a.total)} ÷ ${abertos.length} dias de loja aberta`;
     const sub2 = card.querySelector('.sub2');
     sub2.style.color = ''; sub2.style.fontWeight = '';
     if (situacao === 'aberto' && mesGerado) {
-      const falta = meta - receita;
+      const falta = a.total - receita;
       if (falta <= 0) {
-        sub2.textContent = `meta do mês já batida (+${fmtBRL(-falta)})`; sub2.style.color = '#16a34a'; sub2.style.fontWeight = '600';
+        sub2.textContent = `${a.nomeBatido} (+${fmtBRL(-falta)})`; sub2.style.color = '#16a34a'; sub2.style.fontWeight = '600';
       } else if (restantes > 0) {
         sub2.textContent = `falta ${fmtBRL(falta)}: ${fmtBRL(falta / restantes)}/dia nos ${restantes} dias abertos que restam`;
         sub2.style.color = falta / restantes > porDia ? '#dc2626' : '#16a34a'; sub2.style.fontWeight = '600';
@@ -2573,7 +2591,7 @@ function render() {
   document.getElementById('c-receita').textContent = fmtBRL(totalReceitaPeriodo);
   renderReceitaLiquida(periodReceitaRows, isAnnual ? 'ano fiscal ' + FISCAL_LABEL : mesAtual + '/' + anoAtual);
   // cards "Meta por dia" (06/12/2026)
-  if (isAnnual) esconderCardsMeta(); else renderCardsMeta(anoAtual, mesAtual, periodReceitaRows);
+  if (isAnnual) esconderCardsMeta(); else renderCardsMeta(anoAtual, mesAtual, periodReceitaRows, totalPeriodo);
   // gráfico de fluxo "Para onde foi a receita" (06/12/2026)
   if (isAnnual) {
     const mesesAte = mesesFiscaisAteAgora();
