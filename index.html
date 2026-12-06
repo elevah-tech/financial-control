@@ -188,7 +188,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:21 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:22 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 <div class="dados-ate" id="dados-ate"></div>
 
@@ -237,7 +237,7 @@
     <h2>Receita acumulada x esperada no mês</h2>
     <div id="receita-acumulada-tooltip" class="rd-tooltip" style="display:none"></div>
     <div class="evol-svg-wrap" id="receita-acumulada-chart"></div>
-    <div class="note">Linha preta cheia = receita líquida acumulada (bruta − repasse Café, base das metas). Linhas pontilhadas = Crescimento Natural (azul) e Budget Atual (vermelho) acumulados linearmente.</div>
+    <div class="note">Linha preta cheia = receita líquida acumulada (bruta − repasse Café, base das metas). Linhas pontilhadas = Crescimento Natural (azul), Budget Atual (vermelho) e Budget Ideal (roxo) acumulados por dia de loja aberta (segunda a sábado, sem feriados: a linha fica parada nos domingos e feriados).</div>
   </div>
 
   <div class="section" id="section-custo-acumulado-anual" style="display:none">
@@ -930,12 +930,15 @@ function calcRealidadeMesAberto(ano, mes) {
   if (String(ga) !== String(ano) || MESES_ORDEM[gm - 1] !== mes) return null;
   const diasNoMes = new Date(ga, gm, 0).getDate();
   const dia = Math.min(gd, diasNoMes);
-  const fr = dia / diasNoMes;
+  // por dia de loja aberta (06/12/2026): fração da meta = dias abertos até hoje ÷ dias abertos do mês
+  const _ab = diasAbertosMes(ga, gm - 1);
+  const diasAbertos = _ab.total || diasNoMes, abertosPassados = _ab.total ? _ab.ate[dia] : dia;
+  const fr = abertosPassados / diasAbertos;
   const _recMes = RECEITA.filter(d => d.StatusReceita === 'incluida' && String(d.AnoReferencia) === String(ano) && d.MesReferencia === mes);
   // receita LÍQUIDA (bruta − repasse Café, regra de 27/11/2026): base das metas e da projeção
   const receita = _recMes.reduce((s,d) => s + d.Valor, 0);
   const receitaBruta = receitaBrutaDe(_recMes), repasseCafe = repasseCafeDe(_recMes);
-  const receitaProj = receita / dia * diasNoMes;
+  const receitaProj = abertosPassados > 0 ? receita / abertosPassados * diasAbertos : receita;
   const proj = PROJETADO[ano + '/' + mes] || null;
   const cenarios = proj ? PROJ_SERIES.map(s => {
     const meta = proj[s.campo] || 0, metaHoje = meta * fr;
@@ -958,7 +961,7 @@ function calcRealidadeMesAberto(ano, mes) {
     .sort((a,b) => b.aindaGastar - a.aindaGastar || a.label.localeCompare(b.label, 'pt-BR'));
   const custoConhecido = categorias.reduce((s,e) => s + e.conhecido, 0);
   const custoConservador = categorias.reduce((s,e) => s + e.conservador, 0);
-  return { ano, mes, dia, diasNoMes, receita, receitaBruta, repasseCafe, receitaProj, cenarios, categorias,
+  return { ano, mes, dia, diasNoMes, diasAbertos, abertosPassados, receita, receitaBruta, repasseCafe, receitaProj, cenarios, categorias,
     custoConhecido, custoConservador,
     resultadoConhecido: receitaProj - custoConhecido, resultadoConservador: receitaProj - custoConservador,
     ateLabel: String(dia).padStart(2, '0') + '/' + String(gm).padStart(2, '0') };
@@ -982,7 +985,7 @@ function renderRealidadeMes(ano, mes) {
   const top = rz.categorias.filter(e => e.aindaGastar > 0.004).slice(0, 4)
     .map(e => `${e.label} ${fmtBRL(e.aindaGastar)}`).join(', ');
   document.getElementById('realidade-mes-content').innerHTML = `
-    <div class="note" style="margin-top:0;margin-bottom:10px">Dados até ${rz.ateLabel} (${rz.dia} de ${rz.diasNoMes} dias). Receita líquida realizada até hoje (base das metas): <strong>${fmtBRL(rz.receita)}</strong> (bruta ${fmtBRL(rz.receitaBruta)} − repasse Café ${fmtBRL(rz.repasseCafe)}); receita líquida projetada no fim do mês pelo ritmo diário: <strong>${fmtBRL(rz.receitaProj)}</strong>.</div>
+    <div class="note" style="margin-top:0;margin-bottom:10px">Dados até ${rz.ateLabel} (${rz.abertosPassados} de ${rz.diasAbertos} dias de loja aberta; dia ${rz.dia} de ${rz.diasNoMes}). Receita líquida realizada até hoje (base das metas): <strong>${fmtBRL(rz.receita)}</strong> (bruta ${fmtBRL(rz.receitaBruta)} − repasse Café ${fmtBRL(rz.repasseCafe)}); receita líquida projetada no fim do mês pelo ritmo diário: <strong>${fmtBRL(rz.receitaProj)}</strong>.</div>
     <table id="tabela-realidade-receita">
       <thead><tr><th>Cenário</th><th class="valor">Meta do mês</th><th class="valor">Meta até hoje</th><th class="valor">Receita líquida até hoje</th><th class="valor">Diferença até hoje</th><th class="valor">Diferença projetada no fim do mês</th></tr></thead>
       <tbody>${linhasCen}</tbody>
@@ -994,7 +997,7 @@ function renderRealidadeMes(ano, mes) {
         <tr data-tipo="conservador" title="${NOTA_CONSERVADOR}"><td>Conservador (até o orçamento em cada categoria) ⓘ</td><td class="valor">${fmtBRL(rz.receitaProj)}</td><td class="valor rz-custo">${fmtBRL(rz.custoConservador)}</td><td class="valor rz-res" ${cor(rz.resultadoConservador)}>${fmtSinalBRL(rz.resultadoConservador)}</td></tr>
       </tbody>
     </table>
-    <div class="note">Diferença até hoje = receita líquida realizada − meta proporcional aos dias já passados (meta do mês × ${rz.dia} ÷ ${rz.diasNoMes}). Diferença projetada no fim do mês = receita projetada pelo ritmo − meta do mês inteiro. ${NOTA_CONSERVADOR} A diferença entre os dois resultados (${fmtBRL(rz.custoConservador - rz.custoConhecido)}) é o que ainda falta gastar pelo orçamento${top ? ': ' + top : ''}. ${NOTA_REPASSE_CAFE}</div>`;
+    <div class="note">Diferença até hoje = receita líquida realizada − meta proporcional aos dias de loja aberta já passados (meta do mês × ${rz.abertosPassados} ÷ ${rz.diasAbertos}; segunda a sábado, sem feriados). Receita projetada = receita até hoje ÷ ${rz.abertosPassados} × ${rz.diasAbertos} dias de loja aberta. Diferença projetada no fim do mês = receita projetada pelo ritmo − meta do mês inteiro. ${NOTA_CONSERVADOR} A diferença entre os dois resultados (${fmtBRL(rz.custoConservador - rz.custoConhecido)}) é o que ainda falta gastar pelo orçamento${top ? ': ' + top : ''}. ${NOTA_REPASSE_CAFE}</div>`;
   secao.style.display = 'block';
 }
 
@@ -1384,6 +1387,14 @@ const DIAS_ABERTOS_EXTRA = {
   '2026-12-06': 'domingo antes do Natal', '2026-12-13': 'domingo antes do Natal', '2026-12-20': 'domingo antes do Natal',
 };
 function isoDia(anoNum, mesIdx, d) { return anoNum + '-' + String(mesIdx + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+// dias de loja aberta do mês: total e acumulado até cada dia (item 7 das melhorias, 06/12/2026: metas
+// "até hoje", projeção pelo ritmo e receita esperada acumulada por dia de loja aberta)
+function diasAbertosMes(anoNum, mesIdx) {
+  const diasNoMes = new Date(anoNum, mesIdx + 1, 0).getDate();
+  const ate = [0]; let n = 0;
+  for (let d = 1; d <= diasNoMes; d++) { if (!motivoLojaFechada(anoNum, mesIdx, d)) n++; ate.push(n); }
+  return { total: n, ate, diasNoMes };
+}
 // devolve null se a loja abre no dia, ou o motivo de estar fechada ("domingo" / nome do feriado)
 function motivoLojaFechada(anoNum, mesIdx, d) {
   const iso = isoDia(anoNum, mesIdx, d);
@@ -1536,6 +1547,9 @@ function renderReceitaAcumulada(ano, mes, receitaRows) {
 
   const proj = PROJETADO[ano + '/' + mes];
   const temMeta = !!proj;
+  // meta acumulada por dia de loja aberta (06/12/2026): fica parada em domingos e feriados
+  const _ab = diasAbertosMes(anoNum, mesIdx);
+  const fracAte = d => _ab.total ? _ab.ate[d] / _ab.total : d / diasNoMes;
   const totais = {};
   PROJ_SERIES.forEach(s => { totais[s.campo] = (proj && proj[s.campo]) || 0; });
 
@@ -1560,7 +1574,7 @@ function renderReceitaAcumulada(ano, mes, receitaRows) {
   }
   if (temMeta) {
     PROJ_SERIES.forEach(s => {
-      const pontos = Array.from({length: diasNoMes}, (_, i) => `${xDia(i+1)},${y(totais[s.campo]*(i+1)/diasNoMes)}`).join(' ');
+      const pontos = Array.from({length: diasNoMes}, (_, i) => `${xDia(i+1)},${y(totais[s.campo]*fracAte(i+1))}`).join(' ');
       svg += `<polyline points="${pontos}" fill="none" stroke="${s.cor}" stroke-width="1.5" stroke-dasharray="5,3"/>`;
     });
   } else {
@@ -1571,7 +1585,7 @@ function renderReceitaAcumulada(ano, mes, receitaRows) {
   // hit-areas por dia pra tooltip - mesma técnica do gráfico diário (rect transparente
   // cobrindo a coluna inteira do dia, funciona mesmo em dias sem variação visível).
   for (let d = 1; d <= diasNoMes; d++) {
-    const attrs = PROJ_SERIES.map(s => `data-${s.campo.toLowerCase()}="${temMeta ? (totais[s.campo]*d/diasNoMes) : ''}"`).join(' ');
+    const attrs = PROJ_SERIES.map(s => `data-${s.campo.toLowerCase()}="${temMeta ? (totais[s.campo]*fracAte(d)) : ''}"`).join(' ');
     svg += `<rect class="ra-hit" data-dia="${d}" data-real="${cumulativoReal[d-1]}" ${attrs} x="${padL + (d-1)*barW}" y="${padT}" width="${barW}" height="${plotH}" fill="transparent" style="cursor:pointer"/>`;
   }
   svg += `</svg>`;
@@ -2794,8 +2808,8 @@ function gerarResumoTexto() {
   linhas.push('');
   if (r.realidade) {
     const rz = r.realidade;
-    linhas.push(`*Receita x meta, dados até ${rz.ateLabel} (${rz.dia} de ${rz.diasNoMes} dias):*`);
-    linhas.push(`📈 Receita líquida projetada no fim do mês (ritmo diário): ${fmtBRL(rz.receitaProj)}`);
+    linhas.push(`*Receita x meta, dados até ${rz.ateLabel} (${rz.abertosPassados} de ${rz.diasAbertos} dias de loja aberta):*`);
+    linhas.push(`📈 Receita líquida projetada no fim do mês (ritmo por dia de loja aberta): ${fmtBRL(rz.receitaProj)}`);
     rz.cenarios.forEach(c => {
       linhas.push(`${circuloSinal(c.difHoje)} ${c.label}: meta até hoje ${fmtBRL(c.metaHoje)} · diferença até hoje ${fmtSinalBRL(c.difHoje)} (${fmtSinalPct(c.pctHoje)}) · diferença projetada no fim do mês ${fmtSinalBRL(c.difProj)} (${fmtSinalPct(c.pctProj)})`);
     });
