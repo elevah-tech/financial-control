@@ -185,7 +185,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:00 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:03 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 
 <div class="tabs" id="tabs"></div>
@@ -206,35 +206,14 @@
   <div class="card"><div class="label">Custo vs. orçamento (saldo)</div><div class="value" id="c-budget-diff">-</div></div>
 </div>
 
-<div class="section" id="section-receita-liquida">
-  <h2>Receita bruta, repasse ao Café e receita líquida</h2>
-  <div id="receita-liquida-content"></div>
-  <div class="note" id="nota-repasse-cafe">Receita líquida = receita bruta (tudo o que entrou nas contas) − repasses ao Café Elevah (80% das vendas do Café, que é da parceira; a Elevah fica com 20%). É a receita líquida que vale para as metas (Crescimento Natural, Budget Atual e Budget Ideal), o % de atingimento, o resultado e os indicadores sobre a receita. Os repasses ao Café não são custo (saíram do Consignado). Repasse ao Café pelo mês do pagamento (terças); a última semana do mês é paga no mês seguinte e se compensa. Outubro/2026 foi o primeiro mês do Café (3 pagamentos).</div>
-</div>
-
-<div class="section" id="section-fluxo" style="display:none">
-  <h2 id="fluxo-titulo">Para onde foi a receita</h2>
-  <div class="evol-chart-box">
-    <div class="evol-svg-wrap" id="fluxo-chart"></div>
-    <div id="fluxo-tooltip" class="rd-tooltip evol-tooltip" style="display:none"></div>
-  </div>
-  <div class="note" id="fluxo-nota"></div>
+<div class="section" id="section-burnrate" style="display:none">
+  <h2>Ritmo de consumo do orçamento de custo (burn rate)</h2>
+  <div id="burnrate-content"></div>
 </div>
 
 <div class="section" id="section-realidade-mes" style="display:none">
   <h2>Como estamos hoje no mês aberto</h2>
   <div id="realidade-mes-content"></div>
-</div>
-
-<div class="section" id="section-fatura-atual" style="display:none">
-  <h2>Fatura atual dos cartões de crédito</h2>
-  <div id="fatura-atual-content"></div>
-  <div class="note">Valor exato que sai no PDF/CSV da fatura do banco, por cartão (se for o mês em andamento, a fatura ainda pode estar em aberto/crescendo) - inclui qualquer transação que tenha sido descartada do registro interno de custos da loja, porque o banco cobra a fatura inteira independente disso. Diferente dos outros cards acima, que distribuem cada parcela pelo mês em que ela efetivamente conta no orçamento (mês de competência da compra) e já refletem os descartes internos.</div>
-</div>
-
-<div class="section" id="section-burnrate" style="display:none">
-  <h2>Ritmo de consumo do orçamento de custo (burn rate)</h2>
-  <div id="burnrate-content"></div>
 </div>
 
 <div class="dual-charts">
@@ -275,6 +254,21 @@
   <div class="note" id="rdm-dias-abertos"></div>
 </div>
 
+<div class="section" id="section-receita-liquida">
+  <h2>Receita bruta, repasse ao Café e receita líquida</h2>
+  <div id="receita-liquida-content"></div>
+  <div class="note" id="nota-repasse-cafe">Receita líquida = receita bruta (tudo o que entrou nas contas) − repasses ao Café Elevah (80% das vendas do Café, que é da parceira; a Elevah fica com 20%). É a receita líquida que vale para as metas (Crescimento Natural, Budget Atual e Budget Ideal), o % de atingimento, o resultado e os indicadores sobre a receita. Os repasses ao Café não são custo (saíram do Consignado). Repasse ao Café pelo mês do pagamento (terças); a última semana do mês é paga no mês seguinte e se compensa. Outubro/2026 foi o primeiro mês do Café (3 pagamentos).</div>
+</div>
+
+<div class="section" id="section-fluxo" style="display:none">
+  <h2 id="fluxo-titulo">Para onde foi a receita</h2>
+  <div class="evol-chart-box">
+    <div class="evol-svg-wrap" id="fluxo-chart"></div>
+    <div id="fluxo-tooltip" class="rd-tooltip evol-tooltip" style="display:none"></div>
+  </div>
+  <div class="note" id="fluxo-nota"></div>
+</div>
+
 <div class="section">
   <div class="budget-title-row">
     <h2 id="budget-title">Orçamento de custo por categoria - consumo do mês</h2>
@@ -303,7 +297,6 @@
   <div class="note" id="evol-nota-reforma" style="display:none"><b>Reforma tem orçamento próprio, fora do orçamento mensal</b>, e não há orçamento de Reforma por mês cadastrado: por isso o gráfico mostra só a barra de custo (realizado + previsto empilhados), sem barra de orçamento nem marcação de estouro. A Reforma aparece aqui só como opção do seletor; os totais e as outras categorias continuam sem Reforma. Os valores são os mesmos da aba Reforma. Rótulos abreviados (k = mil reais, mi = milhões); passe o mouse ou toque no mês para ver os valores exatos com centavos e a quebra por subcategoria (Serviços de terceiros e Decoração).</div>
 </div>
 
-
 <div class="section">
   <h2>Custos</h2>
   <div class="filters">
@@ -325,12 +318,6 @@
   </table>
   </div>
   <div class="note">A coluna "Fatura" mostra o mês/ano em que a cobrança realmente aparece na fatura do cartão (só para consulta) - as abas e o orçamento usam o mês da data real da compra. Linhas em itálico/amarelo são parcelas futuras projetadas com base em compras parceladas ainda não faturadas. Serão substituídas pelos dados reais quando a fatura do mês chegar.</div>
-</div>
-
-<div class="section">
-  <h2>Origem da receita</h2>
-  <div id="chart-canal-receita"></div>
-  <div class="note">De onde vem o dinheiro que entra: repasse do InfinityPay, maquininha (Rede/Redecard), Pix direto de clientes, aportes pessoais do Marcos e rendimento de aplicação. Considera só a receita já incluída (mesmo filtro da tabela "Receita" abaixo) no período desta aba. Mostra a receita BRUTA por origem: o repasse ao Café (dedução) não é origem e fica fora deste gráfico (aparece na tabela "Receita" abaixo, em vermelho).</div>
 </div>
 
 <div class="section">
@@ -1269,27 +1256,6 @@ function mesEstaFechado(ano, mes) {
 // incluir o nome do Banco aqui pra ele aparecer nesta lista.
 const BANCOS_CARTAO = ['Itaú - Pessoa Física', 'Itaú - Pessoa Jurídica', 'Nubank - Pessoa Jurídica'];
 
-// "Valor atual da fatura" (pedido do Marcos em 2026-08-06, ajustado no mesmo dia depois
-// que ele explicou: "descartar do registro da loja" é uma decisão de contabilidade
-// interna - a transação não conta como custo do negócio - mas o BANCO cobra a fatura
-// inteira do mesmo jeito, com ou sem essa transação. Por isso este card usa
-// FATURA_TOTAIS (valor bruto de cada fatura, direto do PDF/CSV do banco, ANTES de
-// qualquer descarte/override - ver escrever_fatura_totais() em build_pipeline.py),
-// e NUNCA soma a partir de DATA (que já é pós-filtro/pós-desconto).
-function renderFaturaAtual(ano, mes) {
-  const secao = document.getElementById('section-fatura-atual');
-  secao.style.display = 'block';
-  const linhas = BANCOS_CARTAO.map(b => {
-    const chave = `${b}|${mes}|${ano}`;
-    const tem = Object.prototype.hasOwnProperty.call(FATURA_TOTAIS, chave);
-    const valorTexto = tem ? fmtBRL(FATURA_TOTAIS[chave]) : 'sem fatura lançada ainda';
-    return `<div class="fatura-atual-linha"><span class="fatura-atual-banco">${b}</span><span class="fatura-atual-valor ${tem ? '' : 'sem-dados'}">${valorTexto}</span></div>`;
-  }).join('');
-  const total = BANCOS_CARTAO.reduce((s, b) => s + (FATURA_TOTAIS[`${b}|${mes}|${ano}`] || 0), 0);
-  document.getElementById('fatura-atual-content').innerHTML = linhas +
-    `<div class="fatura-atual-linha fatura-atual-total"><span>Total</span><span>${fmtBRL(total)}</span></div>`;
-}
-
 function renderBurnRate(ano, mes, pctOrcamento) {
   const secao = document.getElementById('section-burnrate');
   if (pctOrcamento === null) { secao.style.display = 'none'; return; }
@@ -2143,13 +2109,6 @@ function renderReceitaTable(periodReceitaRows, isAnnual) {
     matchValor(d.Valor, valorQuery)
   );
 
-  // "Origem da receita" (pedido do Marcos em 2026-08-03, depois de eu sugerir isso
-  // numa revisão do relatório) - de onde vem o dinheiro (InfinityPay, maquininha, Pix
-  // etc), com o mesmo filtro/período da tabela "Receita" abaixo. Categoria "Canal"
-  // vem já classificada no pipeline (realizado/build_pipeline_receita.py).
-  const totCanal = {};
-  filtrado.filter(d => !d.Deducao).forEach(d => { totCanal[d.Canal || 'Outros'] = (totCanal[d.Canal || 'Outros'] || 0) + d.Valor; });
-  renderBars('chart-canal-receita', totCanal);
 
   const tbody = document.getElementById('tbody-realizado');
   tbody.innerHTML = '';
@@ -2482,12 +2441,10 @@ function render() {
     document.getElementById('budget-title').textContent = 'Orçamento de custo do exercício fiscal ' + FISCAL_LABEL + ' - consolidado por categoria';
     document.getElementById('section-evolucao').style.display = 'block';
     document.getElementById('section-burnrate').style.display = 'none';
-    document.getElementById('section-fatura-atual').style.display = 'none';
     renderEvolucao();
   } else {
     const [ano, mes] = currentTab.split('-');
     anoAtual = ano; mesAtual = mes;
-    renderFaturaAtual(ano, mes);
     periodRows = DATA_MENSAL.filter(d => d.AnoReferencia === ano && d.MesReferencia === mes);
     periodReceitaRows = RECEITA.filter(d => d.StatusReceita === 'incluida' && String(d.AnoReferencia) === ano && d.MesReferencia === mes);
     budgetKeyFn = cat => BUDGET[cat].meses[mes] || 0;
