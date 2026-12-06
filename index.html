@@ -188,7 +188,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:20 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:21 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 <div class="dados-ate" id="dados-ate"></div>
 
@@ -208,6 +208,7 @@
   <div class="card"><div class="label">Orçamento de custo do período</div><div class="value" id="c-budget-total">-</div></div>
   <div class="card"><div class="label">% do orçamento de custo consumido</div><div class="value" id="c-budget-pct">-</div></div>
   <div class="card"><div class="label">Custo vs. orçamento (saldo)</div><div class="value" id="c-budget-diff">-</div></div>
+  <div class="card" id="card-mercadoria" style="display:none"><div class="label">Mercadoria ÷ receita líquida</div><div class="value">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-previsto" style="display:none;border-left:4px solid #2563eb"><div class="label">Meta por dia · Crescimento Natural</div><div class="value" style="color:#2563eb">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-budgetAtual" style="display:none;border-left:4px solid #dc2626"><div class="label">Meta por dia · Budget Atual</div><div class="value" style="color:#dc2626">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-empate" style="display:none;border-left:4px solid #374151"><div class="label">Receita por dia para empatar</div><div class="value" style="color:#374151">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
@@ -2484,6 +2485,61 @@ function renderDadosAte() {
   el.innerHTML = '<b>Dados até</b> (último lançamento lido de cada fonte; em laranja, mais de ' + DADOS_ATE_DIAS_ALERTA + ' dias antes da geração): ' + itens.join(' · ');
 }
 
+// Card "Mercadoria ÷ receita líquida" (pedido do Marcos, 06/12/2026): (Compras + Consignado) ÷ receita
+// líquida, o indicador da parte "Evolução dos custos" do PDF de análise; acima de MERCADORIA_LIMITE_PCT em
+// vermelho. Mês fechado: custo do mês ÷ receita do mês. Mês aberto: cobrado + previsto ÷ receita líquida
+// projetada pelo ritmo (a do "Como estamos hoje"). Mês futuro: escondido. Ano fiscal: jun até o mês
+// corrente, só o custo cobrado (base do card "Saldo" da aba Receita vs Custo), com o % de cada mês fechado.
+const MERCADORIA_LIMITE_PCT = 70;
+const MERCADORIA_CATS = ['Compras', 'Consignado'];
+function mercadoriaDe(rows) {
+  const r = { Compras: 0, Consignado: 0 };
+  rows.forEach(d => { if (MERCADORIA_CATS.includes(d.Categoria)) r[d.Categoria] += d.Valor; });
+  return r;
+}
+function renderCardMercadoria(isAnnual, periodRows, periodReceitaRows, ano, mes) {
+  const card = document.getElementById('card-mercadoria');
+  if (!card) return;
+  let m, receita, rotReceita, extra = '';
+  if (isAnnual) {
+    const meses = mesesFiscaisAteAgora();
+    const chaves = new Set(meses.map(({mes, ano}) => ano + '|' + mes));
+    const naChave = d => chaves.has(String(d.AnoReferencia) + '|' + d.MesReferencia);
+    m = mercadoriaDe(DATA_MENSAL.filter(d => d.Status === 'real' && naChave(d)));
+    receita = receitaLiquidaDe(RECEITA.filter(d => d.StatusReceita === 'incluida' && naChave(d)));
+    rotReceita = 'receita líquida';
+    const porMes = meses.filter(({mes, ano}) => mesEstaFechado(ano, mes)).map(({mes, ano}) => {
+      const mm = mercadoriaDe(DATA_MENSAL.filter(d => String(d.AnoReferencia) === String(ano) && d.MesReferencia === mes));
+      const rr = receitaLiquidaDe(RECEITA.filter(d => d.StatusReceita === 'incluida' && String(d.AnoReferencia) === String(ano) && d.MesReferencia === mes));
+      if (!(rr > 0)) return null;
+      const p = (mm.Compras + mm.Consignado) / rr * 100;
+      return `<span style="color:${p > MERCADORIA_LIMITE_PCT ? '#dc2626' : '#16a34a'}">${mes.slice(0, 3)} ${fmtPct2(p)}%</span>`;
+    }).filter(Boolean);
+    extra = porMes.length ? 'por mês fechado: ' + porMes.join(' · ') : '';
+    card.querySelector('.label').textContent = 'Mercadoria ÷ receita líquida (exercício até o mês corrente)';
+  } else {
+    const situacao = situacaoMesFiscal(ano, mes);
+    if (situacao === 'futuro') { card.style.display = 'none'; return; }
+    m = mercadoriaDe(periodRows);
+    receita = receitaLiquidaDe(periodReceitaRows); rotReceita = 'receita líquida';
+    if (situacao === 'aberto') {
+      const rz = calcRealidadeMesAberto(ano, mes);
+      if (rz) { receita = rz.receitaProj; rotReceita = 'receita líquida projetada pelo ritmo'; extra = 'mês aberto: compras cobradas + previstas sobre a receita projetada'; }
+    }
+    card.querySelector('.label').textContent = 'Mercadoria ÷ receita líquida';
+  }
+  card.style.display = '';
+  const merc = m.Compras + m.Consignado;
+  const valor = card.querySelector('.value');
+  if (receita > 0) {
+    const p = merc / receita * 100;
+    valor.textContent = fmtPct2(p) + '%';
+    valor.style.color = p > MERCADORIA_LIMITE_PCT ? '#dc2626' : '#16a34a';
+  } else { valor.textContent = '—'; valor.style.color = ''; }
+  card.querySelector('.sub1').textContent = `Compras ${fmtBRL(m.Compras)} + Consignado ${fmtBRL(m.Consignado)} ÷ ${rotReceita} ${fmtBRL(receita)} (limite ${MERCADORIA_LIMITE_PCT}%)`;
+  card.querySelector('.sub2').innerHTML = extra;
+}
+
 function render() {
   const viewNormal = document.getElementById('view-normal');
   const viewParcelas = document.getElementById('view-parcelas');
@@ -2590,6 +2646,7 @@ function render() {
   const totalReceitaPeriodo = periodReceitaRows.reduce((s,d) => s + d.Valor, 0);
   document.getElementById('c-receita').textContent = fmtBRL(totalReceitaPeriodo);
   renderReceitaLiquida(periodReceitaRows, isAnnual ? 'ano fiscal ' + FISCAL_LABEL : mesAtual + '/' + anoAtual);
+  renderCardMercadoria(isAnnual, periodRows, periodReceitaRows, anoAtual, mesAtual);
   // cards "Meta por dia" (06/12/2026)
   if (isAnnual) esconderCardsMeta(); else renderCardsMeta(anoAtual, mesAtual, periodReceitaRows, totalPeriodo);
   // gráfico de fluxo "Para onde foi a receita" (06/12/2026)
