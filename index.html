@@ -185,7 +185,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:03 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:05 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 
 <div class="tabs" id="tabs"></div>
@@ -204,6 +204,9 @@
   <div class="card"><div class="label">Orçamento de custo do período</div><div class="value" id="c-budget-total">-</div></div>
   <div class="card"><div class="label">% do orçamento de custo consumido</div><div class="value" id="c-budget-pct">-</div></div>
   <div class="card"><div class="label">Custo vs. orçamento (saldo)</div><div class="value" id="c-budget-diff">-</div></div>
+  <div class="card card-meta" id="card-meta-previsto" style="display:none;border-left:4px solid #2563eb"><div class="label">Meta por dia · Crescimento Natural</div><div class="value" style="color:#2563eb">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
+  <div class="card card-meta" id="card-meta-budgetAtual" style="display:none;border-left:4px solid #dc2626"><div class="label">Meta por dia · Budget Atual</div><div class="value" style="color:#dc2626">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
+  <div class="card card-meta" id="card-meta-budgetIdeal" style="display:none;border-left:4px solid #7c3aed"><div class="label">Meta por dia · Budget Ideal</div><div class="value" style="color:#7c3aed">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
 </div>
 
 <div class="section" id="section-burnrate" style="display:none">
@@ -2369,6 +2372,56 @@ function renderFluxo(custoRows, recRows, titulo, notaExtra) {
   document.getElementById('fluxo-nota').innerHTML = nota;
 }
 
+// Cards "Meta por dia" (pedido do Marcos, 06/12/2026): um card por meta (Crescimento Natural,
+// Budget Atual, Budget Ideal) na fila de cards do mês. Valor = meta do mês ÷ dias de loja aberta
+// (mesma conta das linhas do gráfico "Receita por dia x média esperada por dia"). Mês aberto: mais
+// uma linha com quanto falta e quanto precisa por dia nos dias de loja aberta que restam depois de
+// hoje (data de geração, GMT-3). Mês fechado: média realizada por dia aberto. Ano fiscal: escondidos.
+function esconderCardsMeta() { document.querySelectorAll('.card-meta').forEach(c => { c.style.display = 'none'; }); }
+function renderCardsMeta(ano, mes, receitaRows) {
+  const proj = PROJETADO[ano + '/' + mes];
+  if (!proj) { esconderCardsMeta(); return; }
+  const anoNum = parseInt(ano, 10), mesIdx = MES_ORD_JS[mes];
+  const diasNoMes = new Date(anoNum, mesIdx + 1, 0).getDate();
+  const abertos = [];
+  for (let d = 1; d <= diasNoMes; d++) if (!motivoLojaFechada(anoNum, mesIdx, d)) abertos.push(d);
+  if (!abertos.length) { esconderCardsMeta(); return; }
+  const situacao = situacaoMesFiscal(ano, mes);
+  const receita = receitaLiquidaDe(receitaRows);
+  const [ga, gm, gd] = GERADO_EM_ISO.split('-').map(Number);
+  const mesGerado = ga === anoNum && gm === mesIdx + 1;
+  const restantes = mesGerado ? abertos.filter(d => d > gd).length : abertos.length;
+  PROJ_SERIES.forEach(s => {
+    const card = document.getElementById('card-meta-' + s.campo);
+    if (!card) return;
+    const meta = proj[s.campo] || 0;
+    if (!(meta > 0)) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const porDia = meta / abertos.length;
+    card.querySelector('.value').textContent = fmtBRL(porDia);
+    card.querySelector('.sub1').textContent = `meta do mês ${fmtBRL(meta)} ÷ ${abertos.length} dias de loja aberta`;
+    const sub2 = card.querySelector('.sub2');
+    sub2.style.color = ''; sub2.style.fontWeight = '';
+    if (situacao === 'aberto' && mesGerado) {
+      const falta = meta - receita;
+      if (falta <= 0) {
+        sub2.textContent = `meta do mês já batida (+${fmtBRL(-falta)})`; sub2.style.color = '#16a34a'; sub2.style.fontWeight = '600';
+      } else if (restantes > 0) {
+        sub2.textContent = `falta ${fmtBRL(falta)}: ${fmtBRL(falta / restantes)}/dia nos ${restantes} dias abertos que restam`;
+        sub2.style.color = falta / restantes > porDia ? '#dc2626' : '#16a34a'; sub2.style.fontWeight = '600';
+      } else {
+        sub2.textContent = `faltou ${fmtBRL(falta)} (sem dias abertos restantes)`; sub2.style.color = '#dc2626';
+      }
+    } else if (situacao === 'fechado') {
+      const real = receita / abertos.length;
+      sub2.textContent = `realizado ${fmtBRL(real)}/dia aberto (${real >= porDia ? '+' : ''}${fmtBRL(real - porDia)})`;
+      sub2.style.color = real >= porDia ? '#16a34a' : '#dc2626';
+    } else {
+      sub2.textContent = '';
+    }
+  });
+}
+
 function render() {
   const viewNormal = document.getElementById('view-normal');
   const viewParcelas = document.getElementById('view-parcelas');
@@ -2475,6 +2528,8 @@ function render() {
   const totalReceitaPeriodo = periodReceitaRows.reduce((s,d) => s + d.Valor, 0);
   document.getElementById('c-receita').textContent = fmtBRL(totalReceitaPeriodo);
   renderReceitaLiquida(periodReceitaRows, isAnnual ? 'ano fiscal ' + FISCAL_LABEL : mesAtual + '/' + anoAtual);
+  // cards "Meta por dia" (06/12/2026)
+  if (isAnnual) esconderCardsMeta(); else renderCardsMeta(anoAtual, mesAtual, periodReceitaRows);
   // gráfico de fluxo "Para onde foi a receita" (06/12/2026)
   if (isAnnual) {
     const mesesAte = mesesFiscaisAteAgora();
