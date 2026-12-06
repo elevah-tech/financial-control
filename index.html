@@ -91,6 +91,7 @@
   .table-wrap { max-height: 560px; overflow: auto; }
   .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
   .card .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .card.card-meta, #card-mercadoria { flex: 1 1 230px; max-width: 300px; }
   tr.receita-deducao td { color: #b91c1c; }
   table.receita-liquida { max-width: 620px; }
   #section-fluxo .evol-chart-box { max-width: 960px; }
@@ -188,7 +189,7 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:22 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:23 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
 <div class="dados-ate" id="dados-ate"></div>
 
@@ -211,8 +212,8 @@
   <div class="card" id="card-mercadoria" style="display:none"><div class="label">Mercadoria ÷ receita líquida</div><div class="value">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-previsto" style="display:none;border-left:4px solid #2563eb"><div class="label">Meta por dia · Crescimento Natural</div><div class="value" style="color:#2563eb">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-budgetAtual" style="display:none;border-left:4px solid #dc2626"><div class="label">Meta por dia · Budget Atual</div><div class="value" style="color:#dc2626">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
-  <div class="card card-meta" id="card-empate" style="display:none;border-left:4px solid #374151"><div class="label">Receita por dia para empatar</div><div class="value" style="color:#374151">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
   <div class="card card-meta" id="card-meta-budgetIdeal" style="display:none;border-left:4px solid #7c3aed"><div class="label">Meta por dia · Budget Ideal</div><div class="value" style="color:#7c3aed">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
+  <div class="card card-meta" id="card-empate" style="display:none;border-left:4px solid #374151"><div class="label">Receita por dia para empatar</div><div class="value" style="color:#374151">-</div><div class="sub sub1"></div><div class="sub sub2"></div></div>
 </div>
 
 <div class="section" id="section-burnrate" style="display:none">
