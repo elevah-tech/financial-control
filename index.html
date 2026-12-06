@@ -17,6 +17,9 @@
      pedido do Marcos em 2026-07-31. Margem negativa cancela o padding do body (pra
      colar nas bordas da viewport) e o padding equivalente é reaplicado, mantendo o
      alinhamento horizontal igual ao resto do conteudo. */
+  .dados-ate { font-size: 11.5px; color: var(--muted); margin: 2px 0 8px; line-height: 1.5; }
+  .dados-ate .fonte { white-space: nowrap; }
+  .dados-ate .velho { color: #d97706; font-weight: 600; }
   #page-header { position: sticky; top: 0; z-index: 50; background: var(--bg); margin: -24px -24px 0; padding: 24px 24px 4px; }
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
   .tab-btn { flex-shrink: 0; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
@@ -185,8 +188,9 @@
 </head>
 <body>
 <div id="page-header">
-<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:08 (horário de Brasília)</span>Relatório financeiro</h1>
+<h1><span id="gerado-em-header" style="font-size:0.5em;font-weight:400;color:#888;display:block;">Gerado em 06/12/2026 15:19 (horário de Brasília)</span>Relatório financeiro</h1>
 <div class="subtitle">Analisador Financeiro · Elevah · gerado a partir de faturas e extratos bancários</div>
+<div class="dados-ate" id="dados-ate"></div>
 
 <div class="tabs" id="tabs"></div>
 
@@ -2422,6 +2426,46 @@ function renderCardsMeta(ano, mes, receitaRows) {
   });
 }
 
+// "Dados até" por fonte (pedido do Marcos, 06/12/2026): data do último lançamento lido de cada fonte,
+// para não ler número atrasado como se fosse o real. Custo: linhas reais (sem Boletos, que é lista de
+// vencimentos) e, nas faturas, só parcela 1 ou à vista (a parcela N carrega a data da compra original).
+// Extrato: o maior entre o último custo e a última receita do mesmo banco (vêm do mesmo arquivo).
+// Em laranja: mais de DADOS_ATE_DIAS_ALERTA dias antes da data de geração (GMT-3).
+const DADOS_ATE_DIAS_ALERTA = 3;
+const NOME_CURTO_BANCO = { 'Itaú - Pessoa Física': 'Itaú PF', 'Itaú - Pessoa Jurídica': 'Itaú PJ', 'Mercado Pago Pessoa Física': 'Mercado Pago',
+  'Nubank - Pessoa Jurídica': 'Nubank PJ', 'Itaú - Cartão Pessoal': 'Cartão pessoal' };
+function renderDadosAte() {
+  const el = document.getElementById('dados-ate');
+  if (!el) return;
+  const ult = {};
+  const marca = (chave, d) => { if (!ult[chave] || d > ult[chave]) ult[chave] = d; };
+  const dataDe = r => new Date(parseInt(r.AnoReferencia, 10), MES_ORD_JS[r.MesReferencia], parseInt(r.DataDia, 10));
+  DATA.forEach(r => {
+    if (r.Status !== 'real' || r.Banco === 'Boletos' || Number(r.ParcelaAtual) > 1) return;
+    const d = dataDe(r); if (isNaN(d)) return;
+    const tipo = r.TipoArquivo === 'Fatura' ? 'fatura' : (r.TipoArquivo === 'Extrato' ? 'extrato' : 'lançamentos');
+    marca(r.Banco + '|' + tipo, d);
+  });
+  // receita: só dos bancos cujo extrato é fonte (Itaú PJ e Mercado Pago); entradas avulsas de outro banco
+  // (ex. aporte lançado no Itaú PF) não indicam até quando há extrato
+  const BANCOS_EXTRATO_RECEITA = ['Itaú - Pessoa Jurídica', 'Mercado Pago Pessoa Física'];
+  RECEITA.forEach(r => { if (!BANCOS_EXTRATO_RECEITA.includes(r.Banco)) return; const d = dataDe(r); if (!isNaN(d)) marca(r.Banco + '|extrato', d); });
+  const [ga, gm, gd] = GERADO_EM_ISO.split('-').map(Number);
+  const hoje = new Date(ga, gm - 1, gd);
+  const ordemBanco = Object.keys(NOME_CURTO_BANCO);
+  const itens = Object.keys(ult).sort((a, b) => {
+    const [ba, ta] = a.split('|'), [bb, tb] = b.split('|');
+    return (ordemBanco.indexOf(ba) - ordemBanco.indexOf(bb)) || ta.localeCompare(tb);
+  }).map(k => {
+    const [banco, tipo] = k.split('|'); const d = ult[k];
+    const dias = Math.round((hoje - d) / 86400000);
+    const rot = (NOME_CURTO_BANCO[banco] || banco) + (tipo === 'lançamentos' ? '' : ' ' + tipo) + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    const velho = dias > DADOS_ATE_DIAS_ALERTA;
+    return `<span class="fonte${velho ? ' velho' : ''}" title="${velho ? dias + ' dias sem lançamento até a geração' : 'atualizado'}">${rot}</span>`;
+  });
+  el.innerHTML = '<b>Dados até</b> (último lançamento lido de cada fonte; em laranja, mais de ' + DADOS_ATE_DIAS_ALERTA + ' dias antes da geração): ' + itens.join(' · ');
+}
+
 function render() {
   const viewNormal = document.getElementById('view-normal');
   const viewParcelas = document.getElementById('view-parcelas');
@@ -2808,6 +2852,7 @@ ligarBotaoCopiarLista('btn-copiar-ni-receita', () =>
  buscaNiCustosInput, valorNiCustosInput, buscaNiReceitaInput, valorNiReceitaInput]
   .forEach(el => el.addEventListener('input', render));
 evolCatSel.addEventListener('change', renderEvolucao);
+renderDadosAte();
 render();
 </script>
 </body>
